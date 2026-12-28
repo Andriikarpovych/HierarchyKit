@@ -17,7 +17,7 @@
     <PackageProjectUrl>https://github.com/Andriikarpovych/HierarchyKit</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <PackageReleaseNotes>Initial MVP release of the in-memory hierarchy library for .NET business entities.</PackageReleaseNotes>
+    <PackageReleaseNotes>Version 0.2.0 adds root-to-node paths with GetPath, index-based child positioning for Move, and batched failure-atomic PromoteChildren and Cascade removals. Documentation, examples, mutation benchmarks, and hierarchy integrity test coverage have also been expanded.</PackageReleaseNotes>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>
