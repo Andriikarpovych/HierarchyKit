@@ -10,7 +10,9 @@ HierarchyKit is a .NET library for storing and operating on hierarchical data wi
 - Supports `PromoteChildren` and `Cascade` removal strategies.
 - Traverses descendants with depth-first search by default or breadth-first search on demand.
 - Traverses ancestors from the immediate parent to the root.
-- Preserves node and sibling insertion order during traversal.
+- Gets the complete path from a root to a node with `GetPath`.
+- Controls a moved node's position among its new parent's children with `MoveOptions`.
+- Preserves node insertion order for roots and sibling insertion order for children and traversal.
 
 ## Requirements
 
@@ -53,7 +55,7 @@ var path = hierarchy.GetPath(platform.Id);
 var descendants = hierarchy.Descendants(company.Id);
 ```
 
-`GetPath` returns the chain from the root through the requested node, inclusive. `Ancestors` returns ancestors nearest-first and does not include the starting node. `GetChildren`, `GetRoots`, DFS, and BFS preserve insertion order among sibling nodes. `Descendants` uses depth-first traversal by default.
+`GetPath` returns the chain from the root through the requested node, inclusive. `Ancestors` returns ancestors nearest-first and does not include the starting node. `GetRoots` returns roots in node insertion order. `GetChildren` preserves child insertion order, and DFS/BFS preserve that sibling order while traversing. `Descendants` uses depth-first traversal by default.
 
 Use breadth-first traversal or restrict results by depth with `SearchOptions`:
 
@@ -80,7 +82,7 @@ Move a node and its complete subtree under a new parent:
 hierarchy.Move(platform.Id, company.Id);
 ```
 
-By default, the node is appended to the new parent's children. Use `MoveOptions.Index` to insert it at a specific zero-based position. When reordering under the same parent, the index is applied after the node is removed from its current position:
+By default, the node is appended to the new parent's children. Moving it under its current parent without options is a no-op. Use `MoveOptions.Index` to insert it at a specific zero-based position (`0` means first, and the number of destination children means last). When reordering under the same parent, the index is applied after the node is removed from its current position. An invalid index throws `ArgumentOutOfRangeException` without changing the hierarchy:
 
 ```csharp
 using HierarchyKit.Operations;
@@ -122,6 +124,7 @@ hierarchy.Clear();
 - A node has at most one parent.
 - Moving a node cannot create a cycle.
 - Root nodes have no parent; a hierarchy may contain multiple roots.
+- `GetRoots` returns root nodes in their original node insertion order; moving a node does not change its position in that order.
 - Every parent-child relation is represented consistently in both directions: a child listed under a parent has that parent, and every parent entry has the child in the corresponding child collection.
 - A child cannot appear more than once in a parent's child collection.
 - All relation lookups and mutations use the configured `IEqualityComparer<TKey>`.
@@ -150,7 +153,7 @@ HierarchyKit does not synchronize mutations of the state of user-defined node ob
 The repository contains a separate BenchmarkDotNet project for measuring the in-memory implementation:
 
 ```bash
-dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj -c Release -- --filter "*HierarchyMutationBenchmarks.MoveLeaf*" --job Dry
+dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj --framework net10.0 -c Release -- --filter "*HierarchyMutationBenchmarks.MoveLeaf*" --job Dry
 ```
 
 The benchmark matrix covers hierarchies with 100, 1,000, 5,000, 10,000, and 100,000 nodes. It measures adding a node, moving a leaf or a large subtree, cascade-removing a leaf or small/large subtree, promoting many children, repeated moves between parents, direct-child lookup, and full or depth-limited descendant traversal. Traversal benchmarks include both deep and wide trees. `MemoryDiagnoser` reports allocated bytes and Gen 0 collections in addition to elapsed time.
@@ -160,7 +163,7 @@ Each mutating benchmark uses iteration setup to create a fresh hierarchy before 
 Run the short job to smoke-test the benchmark matrix, or omit `--job short` for the default BenchmarkDotNet jobs when collecting results for optimization decisions:
 
 ```bash
-dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj -c Release
+dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj --framework net10.0 -c Release
 ```
 
 Persistence and database access are outside the scope of these benchmarks and are not part of the current MVP.
@@ -173,16 +176,20 @@ release:
 1. Configure NuGet.org Trusted Publishing for this GitHub repository and workflow.
 2. Add your NuGet.org username to the GitHub repository as an Actions secret named
    `NUGET_USER`.
-3. Create and push a SemVer tag, for example `v0.1.0`:
+3. Ensure the release commit is on `main`, run the tests, then create and push a SemVer tag. For version 0.2.0:
 
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git checkout main
+   git pull --ff-only origin main
+   dotnet test tests/HierarchyKit.Tests/HierarchyKit.Tests.csproj --configuration Release
+   git tag -a v0.2.0 -m "Release v0.2.0"
+   git push origin v0.2.0
    ```
 
-The workflow restores, tests both target frameworks, creates the package with the version from
-the tag, and publishes the `.nupkg` and `.snupkg` files. NuGet package versions are immutable,
-so each release must use a new version.
+Pushing the tag starts the GitHub Actions workflow. It restores the solution, tests both target
+frameworks, creates the package using the version from the tag, and publishes the `.nupkg` and
+`.snupkg` files. Check the workflow run before announcing the release. NuGet package versions are
+immutable, so each release must use a new version.
 
 ## Status
 
@@ -190,10 +197,12 @@ The project is currently an MVP.
 
 ## Runnable example
 
-The repository includes a commented console application that demonstrates the full lifecycle: adding nodes, querying roots and parents, DFS/BFS traversal, moving a node, and both removal behaviors.
+The repository includes a console application with inline comments demonstrating the full lifecycle: adding nodes, querying roots, parents and paths, DFS/BFS traversal, moving and reordering nodes, both removal behaviors, replacement, and clearing the hierarchy.
 
 Run it from the repository root:
 
 ```bash
-dotnet run --project examples/HierarchyKit.Examples
+dotnet run --project examples/HierarchyKit.Examples --framework net10.0
 ```
+
+Use `--framework net8.0` instead to run the example on .NET 8.
