@@ -103,41 +103,62 @@ internal sealed class TreeRelations<TKey> : IHierarchyRelations<TKey>
     // Moves a node to a new parent in the hierarchy.
     public void Move(TKey nodeId, TKey newParentId)
     {
-        if (!_parents.TryGetValue(nodeId, out var currentParentId))
+        Move(nodeId, newParentId, null);
+    }
+
+    public void Move(TKey nodeId, TKey newParentId, int? index)
+    {
+        var hasCurrentParent = _parents.TryGetValue(nodeId, out var currentParentId);
+        var hasSameParent = hasCurrentParent && _keyComparer.Equals(currentParentId, newParentId);
+
+        if (hasSameParent && index is null)
         {
-            Add(newParentId, nodeId);
             return;
         }
 
-        if (_keyComparer.Equals(currentParentId, newParentId))
-        {
-            return;
-        }
+        var oldParentChildren = hasCurrentParent ? GetStoredChildren(currentParentId!) : null;
+        var oldChildIndex = oldParentChildren is null ? -1 : FindChildIndex(oldParentChildren, nodeId);
 
-        if (!_children.TryGetValue(currentParentId, out var currentChildren))
-        {
-            throw new InvalidOperationException(
-                "The relation indexes are inconsistent: the parent does not contain the child list.");
-        }
-
-        var childIndex = FindChildIndex(currentChildren, nodeId);
-
-        if (childIndex < 0)
+        if (hasCurrentParent && oldChildIndex < 0)
         {
             throw new InvalidOperationException(
                 "The relation indexes are inconsistent: the parent does not contain the child.");
         }
 
+        var maximumIndex = _children.TryGetValue(newParentId, out var currentNewParentChildren)
+            ? currentNewParentChildren.Count
+            : 0;
+        if (hasSameParent)
+        {
+            maximumIndex--;
+        }
+
+        var destinationIndex = index ?? maximumIndex;
+        if (destinationIndex < 0 || destinationIndex > maximumIndex)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(index),
+                index,
+                "The index must identify a position in the destination parent's child list.");
+        }
+
+        if (hasSameParent && destinationIndex == oldChildIndex)
+        {
+            return;
+        }
+
         var parents = new Dictionary<TKey, TKey>(_parents, _keyComparer);
         var childrenByParent = CloneChildren();
-        var oldParentChildren = childrenByParent[currentParentId];
-        var storedNodeId = oldParentChildren[childIndex];
 
-        oldParentChildren.RemoveAt(childIndex);
-
-        if (oldParentChildren.Count == 0)
+        if (hasCurrentParent)
         {
-            childrenByParent.Remove(currentParentId);
+            var oldChildren = childrenByParent[currentParentId!];
+            oldChildren.RemoveAt(oldChildIndex);
+
+            if (oldChildren.Count == 0)
+            {
+                childrenByParent.Remove(currentParentId!);
+            }
         }
 
         if (!childrenByParent.TryGetValue(newParentId, out var newParentChildren))
@@ -146,10 +167,158 @@ internal sealed class TreeRelations<TKey> : IHierarchyRelations<TKey>
             childrenByParent.Add(newParentId, newParentChildren);
         }
 
-        newParentChildren.Add(storedNodeId);
+        var storedNodeId = hasCurrentParent ? oldParentChildren![oldChildIndex] : nodeId;
+        newParentChildren.Insert(destinationIndex, storedNodeId);
         parents[nodeId] = newParentId;
 
         Commit(parents, childrenByParent);
+    }
+
+    public PreparedHierarchyRelations<TKey> PreparePromoteChildren(
+        TKey nodeId,
+        bool hasParent,
+        TKey parentId,
+        IReadOnlyCollection<TKey> childIds)
+    {
+        var nodeIndex = -1;
+        if (hasParent)
+        {
+            nodeIndex = EnsureParentChildRelation(parentId, nodeId);
+        }
+        else if (_parents.ContainsKey(nodeId))
+        {
+            throw new InvalidOperationException(
+                "The relation indexes are inconsistent: the node has a parent but was treated as a root.");
+        }
+
+        ValidateChildren(nodeId, childIds);
+
+        var parents = new Dictionary<TKey, TKey>(_parents, _keyComparer);
+        var childrenByParent = new Dictionary<TKey, List<TKey>>(_children, _keyComparer);
+
+        if (hasParent)
+        {
+            var parentChildren = _children[parentId];
+            var promotedParentChildren = new List<TKey>(parentChildren.Count + childIds.Count - 1);
+
+            for (var index = 0; index < parentChildren.Count; index++)
+            {
+                if (index != nodeIndex)
+                {
+                    promotedParentChildren.Add(parentChildren[index]);
+                }
+            }
+
+            foreach (var childId in childIds)
+            {
+                parents[childId] = parentId;
+                promotedParentChildren.Add(childId);
+            }
+
+            parents.Remove(nodeId);
+
+            if (promotedParentChildren.Count == 0)
+            {
+                childrenByParent.Remove(parentId);
+            }
+            else
+            {
+                childrenByParent[parentId] = promotedParentChildren;
+            }
+        }
+        else
+        {
+            foreach (var childId in childIds)
+            {
+                parents.Remove(childId);
+            }
+        }
+
+        childrenByParent.Remove(nodeId);
+
+        return new PreparedHierarchyRelations<TKey>(parents, childrenByParent);
+    }
+
+    public PreparedHierarchyRelations<TKey> PrepareRemoveSubtree(
+        TKey nodeId,
+        bool hasParent,
+        TKey parentId,
+        IReadOnlyCollection<TKey> subtreeNodeIds)
+    {
+        var subtreeNodeSet = new HashSet<TKey>(subtreeNodeIds, _keyComparer);
+        var nodeIndexInParent = -1;
+
+        if (subtreeNodeSet.Count != subtreeNodeIds.Count || !subtreeNodeSet.Contains(nodeId))
+        {
+            throw new InvalidOperationException(
+                "The subtree node list is inconsistent.");
+        }
+
+        if (hasParent)
+        {
+            if (subtreeNodeSet.Contains(parentId))
+            {
+                throw new InvalidOperationException(
+                    "The relation indexes are inconsistent: the subtree parent is part of the subtree.");
+            }
+
+            nodeIndexInParent = EnsureParentChildRelation(parentId, nodeId);
+        }
+        else if (_parents.ContainsKey(nodeId))
+        {
+            throw new InvalidOperationException(
+                "The relation indexes are inconsistent: the node has a parent but was treated as a root.");
+        }
+
+        foreach (var subtreeNodeId in subtreeNodeIds)
+        {
+            if (_keyComparer.Equals(subtreeNodeId, nodeId))
+            {
+                continue;
+            }
+
+            if (!_parents.TryGetValue(subtreeNodeId, out var subtreeParentId) ||
+                !subtreeNodeSet.Contains(subtreeParentId))
+            {
+                throw new InvalidOperationException(
+                    "The relation indexes are inconsistent: a subtree node has no parent in the subtree.");
+            }
+
+        }
+
+        var parents = new Dictionary<TKey, TKey>(_parents, _keyComparer);
+        var childrenByParent = new Dictionary<TKey, List<TKey>>(_children, _keyComparer);
+
+        foreach (var subtreeNodeId in subtreeNodeIds)
+        {
+            parents.Remove(subtreeNodeId);
+            childrenByParent.Remove(subtreeNodeId);
+        }
+
+        if (hasParent)
+        {
+            var parentChildren = new List<TKey>(_children[parentId]);
+            parentChildren.RemoveAt(nodeIndexInParent);
+
+            if (parentChildren.Count == 0)
+            {
+                childrenByParent.Remove(parentId);
+            }
+            else
+            {
+                childrenByParent[parentId] = parentChildren;
+            }
+        }
+
+        return new PreparedHierarchyRelations<TKey>(parents, childrenByParent);
+    }
+
+    public void Commit(PreparedHierarchyRelations<TKey> preparedRelations)
+    {
+        ArgumentNullException.ThrowIfNull(preparedRelations);
+
+        _parents = preparedRelations.Parents;
+        _children = preparedRelations.ChildrenByParent;
     }
 
     public void Clear()
@@ -185,6 +354,81 @@ internal sealed class TreeRelations<TKey> : IHierarchyRelations<TKey>
         }
 
         return -1;
+    }
+
+    private List<TKey> GetStoredChildren(TKey parentId)
+    {
+        if (_children.TryGetValue(parentId, out var children))
+        {
+            return children;
+        }
+
+        throw new InvalidOperationException(
+            "The relation indexes are inconsistent: the parent does not contain the child list.");
+    }
+
+    private int EnsureParentChildRelation(TKey parentId, TKey childId)
+    {
+        if (!_parents.TryGetValue(childId, out var actualParentId) ||
+            !_keyComparer.Equals(actualParentId, parentId))
+        {
+            throw new InvalidOperationException(
+                "The relation indexes are inconsistent: the child does not reference the expected parent.");
+        }
+
+        if (!_children.TryGetValue(parentId, out var children))
+        {
+            throw new InvalidOperationException(
+                "The relation indexes are inconsistent: the parent does not contain the child list.");
+        }
+
+        var childIndex = FindChildIndex(children, childId);
+        if (childIndex < 0)
+        {
+            throw new InvalidOperationException(
+                "The relation indexes are inconsistent: the parent does not contain the child.");
+        }
+
+        return childIndex;
+    }
+
+    private void ValidateChildren(TKey nodeId, IReadOnlyCollection<TKey> childIds)
+    {
+        if (!_children.TryGetValue(nodeId, out var storedChildren))
+        {
+            if (childIds.Count != 0)
+            {
+                throw new InvalidOperationException(
+                    "The relation indexes are inconsistent: the node does not contain the specified children.");
+            }
+
+            return;
+        }
+
+        if (storedChildren.Count != childIds.Count)
+        {
+            throw new InvalidOperationException(
+                "The relation indexes are inconsistent: the node does not contain the specified children.");
+        }
+
+        var index = 0;
+        foreach (var childId in childIds)
+        {
+            if (!_keyComparer.Equals(storedChildren[index], childId))
+            {
+                throw new InvalidOperationException(
+                    "The relation indexes are inconsistent: the node's children are not in the expected order.");
+            }
+
+            if (!_parents.TryGetValue(childId, out var actualParentId) ||
+                !_keyComparer.Equals(actualParentId, nodeId))
+            {
+                throw new InvalidOperationException(
+                    "The relation indexes are inconsistent: the child does not reference its expected parent.");
+            }
+
+            index++;
+        }
     }
 
     private void Commit(Dictionary<TKey, TKey> parents, Dictionary<TKey, List<TKey>> childrenByParent)

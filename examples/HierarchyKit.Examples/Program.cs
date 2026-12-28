@@ -51,9 +51,16 @@ PrintNames(
             }
         }));
 
+Console.WriteLine("Path from the root to Platform:");
+PrintNames(hierarchy.GetPath(platform.Id));
+
 // Move a node together with any descendants it may have.
 hierarchy.Move(qualityAssurance.Id, operations.Id);
-PrintTree(hierarchy, "After moving Quality assurance to Operations");
+PrintTree(hierarchy, "After moving Quality assurance to Operations (appended by default)");
+
+// Reorder a child under its current parent by specifying its final zero-based position.
+hierarchy.Move(qualityAssurance.Id, operations.Id, new MoveOptions { Index = 0 });
+PrintTree(hierarchy, "After moving Quality assurance to the first position under Operations");
 
 // PromoteChildren removes Engineering but keeps Platform by moving it under Company.
 hierarchy.Remove(engineering.Id, RemoveBehavior.PromoteChildren);

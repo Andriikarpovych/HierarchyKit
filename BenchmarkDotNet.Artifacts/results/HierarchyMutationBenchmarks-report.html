@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>HierarchyMutationBenchmarks-20261227-180253</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.14.0, Windows 11 (10.0.26300.10251)
+Unknown processor
+.NET SDK 11.0.101
+  [Host]    : .NET 10.0.16 (10.0.1626.57010), X64 RyuJIT AVX2
+  MediumRun : .NET 10.0.16 (10.0.1626.57010), X64 RyuJIT AVX2
+</code></pre>
+<pre><code>Job=MediumRun  InvocationCount=1  IterationCount=15  
+LaunchCount=2  UnrollFactor=1  WarmupCount=10  
+</code></pre>
+
+<table>
+<thead><tr><th>Method             </th><th>NodeCount</th><th>Mean  </th><th>Error</th><th>StdDev</th><th>Median</th><th>Gen0</th><th>Gen1</th><th>Gen2</th><th>Allocated</th>
+</tr>
+</thead><tbody><tr><td>Add</td><td>100</td><td>3.231 &mu;s</td><td>0.4082 &mu;s</td><td>0.5983 &mu;s</td><td>3.300 &mu;s</td><td>-</td><td>-</td><td>-</td><td>-</td>
+</tr><tr><td>MoveLeaf</td><td>100</td><td>4.290 &mu;s</td><td>0.3462 &mu;s</td><td>0.5182 &mu;s</td><td>4.400 &mu;s</td><td>-</td><td>-</td><td>-</td><td>-</td>
+</tr><tr><td>MoveSubtree</td><td>100</td><td>3.523 &mu;s</td><td>0.7161 &mu;s</td><td>1.0718 &mu;s</td><td>3.650 &mu;s</td><td>-</td><td>-</td><td>-</td><td>-</td>
+</tr><tr><td>RemoveLeafCascade</td><td>100</td><td>6.375 &mu;s</td><td>0.8291 &mu;s</td><td>1.1890 &mu;s</td><td>6.200 &mu;s</td><td>-</td><td>-</td><td>-</td><td>-</td>
+</tr><tr><td>RemoveSmallSubtreeCascade</td><td>100</td><td>9.748 &mu;s</td><td>1.2193 &mu;s</td><td>1.7872 &mu;s</td><td>10.100 &mu;s</td><td>-</td><td>-</td><td>-</td><td>-</td>
+</tr><tr><td>RemoveLargeSubtreeCascade</td><td>100</td><td>16.915 &mu;s</td><td>1.7718 &mu;s</td><td>2.4837 &mu;s</td><td>16.700 &mu;s</td><td>-</td><td>-</td><td>-</td><td>9024 B</td>
+</tr><tr><td>RemovePromoteChildren</td><td>100</td><td>9.354 &mu;s</td><td>0.6095 &mu;s</td><td>0.8741 &mu;s</td><td>9.200 &mu;s</td><td>-</td><td>-</td><td>-</td><td>-</td>
+</tr><tr><td>RepeatedMoves</td><td>100</td><td>1.120 &mu;s</td><td>0.0478 &mu;s</td><td>0.0655 &mu;s</td><td>1.119 &mu;s</td><td>-</td><td>-</td><td>-</td><td>3472 B</td>
+</tr><tr><td>Add</td><td>1000</td><td>4.732 &mu;s</td><td>0.6685 &mu;s</td><td>0.9588 &mu;s</td><td>4.950 &mu;s</td><td>-</td><td>-</td><td>-</td><td>27016 B</td>
+</tr><tr><td>MoveLeaf</td><td>1000</td><td>18.424 &mu;s</td><td>0.9806 &mu;s</td><td>1.4374 &mu;s</td><td>18.300 &mu;s</td><td>-</td><td>-</td><td>-</td><td>26704 B</td>
+</tr><tr><td>MoveSubtree</td><td>1000</td><td>5.247 &mu;s</td><td>0.8272 &mu;s</td><td>1.2381 &mu;s</td><td>5.100 &mu;s</td><td>-</td><td>-</td><td>-</td><td>26760 B</td>
+</tr><tr><td>RemoveLeafCascade</td><td>1000</td><td>24.215 &mu;s</td><td>1.2490 &mu;s</td><td>1.7510 &mu;s</td><td>24.100 &mu;s</td><td>-</td><td>-</td><td>-</td><td>58000 B</td>
+</tr><tr><td>RemoveSmallSubtreeCascade</td><td>1000</td><td>16.063 &mu;s</td><td>1.9876 &mu;s</td><td>2.9750 &mu;s</td><td>16.100 &mu;s</td><td>-</td><td>-</td><td>-</td><td>58640 B</td>
+</tr><tr><td>RemoveLargeSubtreeCascade</td><td>1000</td><td>109.521 &mu;s</td><td>9.5896 &mu;s</td><td>14.0563 &mu;s</td><td>109.900 &mu;s</td><td>-</td><td>-</td><td>-</td><td>77224 B</td>
+</tr><tr><td>RemovePromoteChildren</td><td>1000</td><td>70.617 &mu;s</td><td>1.3931 &mu;s</td><td>2.0851 &mu;s</td><td>70.550 &mu;s</td><td>-</td><td>-</td><td>-</td><td>61744 B</td>
+</tr><tr><td>RepeatedMoves</td><td>1000</td><td>7.040 &mu;s</td><td>0.2462 &mu;s</td><td>0.3201 &mu;s</td><td>6.959 &mu;s</td><td>-</td><td>-</td><td>-</td><td>30592 B</td>
+</tr><tr><td>Add</td><td>5000</td><td>13.700 &mu;s</td><td>1.0926 &mu;s</td><td>1.5670 &mu;s</td><td>13.250 &mu;s</td><td>-</td><td>-</td><td>-</td><td>137448 B</td>
+</tr><tr><td>MoveLeaf</td><td>5000</td><td>29.928 &mu;s</td><td>1.3163 &mu;s</td><td>1.7573 &mu;s</td><td>29.400 &mu;s</td><td>-</td><td>-</td><td>-</td><td>137712 B</td>
+</tr><tr><td>MoveSubtree</td><td>5000</td><td>13.956 &mu;s</td><td>0.9675 &mu;s</td><td>1.3563 &mu;s</td><td>14.000 &mu;s</td><td>-</td><td>-</td><td>-</td><td>137768 B</td>
+</tr><tr><td>RemoveLeafCascade</td><td>5000</td><td>51.869 &mu;s</td><td>1.3750 &mu;s</td><td>1.8821 &mu;s</td><td>52.200 &mu;s</td><td>-</td><td>-</td><td>-</td><td>301376 B</td>
+</tr><tr><td>RemoveSmallSubtreeCascade</td><td>5000</td><td>43.341 &mu;s</td><td>1.3963 &mu;s</td><td>1.9575 &mu;s</td><td>43.200 &mu;s</td><td>-</td><td>-</td><td>-</td><td>301968 B</td>
+</tr><tr><td>RemoveLargeSubtreeCascade</td><td>5000</td><td>238.112 &mu;s</td><td>2.5534 &mu;s</td><td>3.4952 &mu;s</td><td>238.100 &mu;s</td><td>-</td><td>-</td><td>-</td><td>422232 B</td>
+</tr><tr><td>RemovePromoteChildren</td><td>5000</td><td>121.737 &mu;s</td><td>1.7374 &mu;s</td><td>2.4357 &mu;s</td><td>121.900 &mu;s</td><td>-</td><td>-</td><td>-</td><td>321360 B</td>
+</tr><tr><td>RepeatedMoves</td><td>5000</td><td>29.618 &mu;s</td><td>0.7855 &mu;s</td><td>1.1011 &mu;s</td><td>29.494 &mu;s</td><td>-</td><td>-</td><td>-</td><td>157312 B</td>
+</tr><tr><td>Add</td><td>10000</td><td>27.396 &mu;s</td><td>2.6420 &mu;s</td><td>3.7891 &mu;s</td><td>26.600 &mu;s</td><td>-</td><td>-</td><td>-</td><td>242728 B</td>
+</tr><tr><td>MoveLeaf</td><td>10000</td><td>45.956 &mu;s</td><td>2.5484 &mu;s</td><td>3.4021 &mu;s</td><td>45.300 &mu;s</td><td>-</td><td>-</td><td>-</td><td>242704 B</td>
+</tr><tr><td>MoveSubtree</td><td>10000</td><td>30.618 &mu;s</td><td>5.1142 &mu;s</td><td>7.3346 &mu;s</td><td>27.950 &mu;s</td><td>-</td><td>-</td><td>-</td><td>242712 B</td>
+</tr><tr><td>RemoveLeafCascade</td><td>10000</td><td>89.419 &mu;s</td><td>4.1104 &mu;s</td><td>5.6263 &mu;s</td><td>87.850 &mu;s</td><td>-</td><td>-</td><td>-</td><td>526048 B</td>
+</tr><tr><td>RemoveSmallSubtreeCascade</td><td>10000</td><td>82.496 &mu;s</td><td>3.2798 &mu;s</td><td>4.7038 &mu;s</td><td>81.350 &mu;s</td><td>-</td><td>-</td><td>-</td><td>526640 B</td>
+</tr><tr><td>RemoveLargeSubtreeCascade</td><td>10000</td><td>350.023 &mu;s</td><td>9.7312 &mu;s</td><td>13.3201 &mu;s</td><td>347.300 &mu;s</td><td>-</td><td>-</td><td>-</td><td>771384 B</td>
+</tr><tr><td>RemovePromoteChildren</td><td>10000</td><td>187.296 &mu;s</td><td>7.0601 &mu;s</td><td>9.6640 &mu;s</td><td>185.250 &mu;s</td><td>-</td><td>-</td><td>-</td><td>565744 B</td>
+</tr><tr><td>RepeatedMoves</td><td>10000</td><td>55.861 &mu;s</td><td>3.9505 &mu;s</td><td>5.7905 &mu;s</td><td>53.497 &mu;s</td><td>31.2500</td><td>31.2500</td><td>31.2500</td><td>282594 B</td>
+</tr><tr><td>Add</td><td>100000</td><td>354.478 &mu;s</td><td>33.1601 &mu;s</td><td>46.4859 &mu;s</td><td>336.400 &mu;s</td><td>-</td><td>-</td><td>-</td><td>2573240 B</td>
+</tr><tr><td>MoveLeaf</td><td>100000</td><td>436.593 &mu;s</td><td>34.1274 &mu;s</td><td>48.9445 &mu;s</td><td>422.450 &mu;s</td><td>-</td><td>-</td><td>-</td><td>2573552 B</td>
+</tr><tr><td>MoveSubtree</td><td>100000</td><td>352.972 &mu;s</td><td>26.6866 &mu;s</td><td>39.1169 &mu;s</td><td>338.350 &mu;s</td><td>-</td><td>-</td><td>-</td><td>2573320 B</td>
+</tr><tr><td>RemoveLeafCascade</td><td>100000</td><td>962.604 &mu;s</td><td>31.7738 &mu;s</td><td>44.5424 &mu;s</td><td>951.100 &mu;s</td><td>-</td><td>-</td><td>-</td><td>5615392 B</td>
+</tr><tr><td>RemoveSmallSubtreeCascade</td><td>100000</td><td>1,052.570 &mu;s</td><td>89.3562 &mu;s</td><td>133.7441 &mu;s</td><td>990.150 &mu;s</td><td>-</td><td>-</td><td>-</td><td>5615984 B</td>
+</tr><tr><td>RemoveLargeSubtreeCascade</td><td>100000</td><td>2,846.838 &mu;s</td><td>285.2758 &mu;s</td><td>418.1536 &mu;s</td><td>2,630.500 &mu;s</td><td>-</td><td>-</td><td>-</td><td>7702728 B</td>
+</tr><tr><td>RemovePromoteChildren</td><td>100000</td><td>1,706.267 &mu;s</td><td>92.4029 &mu;s</td><td>129.5359 &mu;s</td><td>1,687.500 &mu;s</td><td>-</td><td>-</td><td>-</td><td>6015088 B</td>
+</tr><tr><td>RepeatedMoves</td><td>100000</td><td>726.812 &mu;s</td><td>87.7300 &mu;s</td><td>131.3101 &mu;s</td><td>669.378 &mu;s</td><td>156.2500</td><td>156.2500</td><td>156.2500</td><td>2974417 B</td>
+</tr></tbody></table>
+</body>
+</html>

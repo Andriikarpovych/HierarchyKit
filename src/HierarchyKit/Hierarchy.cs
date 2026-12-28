@@ -16,7 +16,9 @@ public sealed class Hierarchy<TKey, TNode>
     where TKey : notnull
     where TNode : IHierarchyNode<TKey>
 {
-    private readonly Dictionary<TKey, TNode> _nodes;
+    private Dictionary<TKey, TNode> _nodes;
+
+    private List<TKey> _nodeInsertionOrder = new();
 
     private readonly IEqualityComparer<TKey> _keyComparer;
 
@@ -91,6 +93,16 @@ public sealed class Hierarchy<TKey, TNode>
         {
             throw new DuplicateNodeException(node.Id);
         }
+
+        try
+        {
+            _nodeInsertionOrder.Add(node.Id);
+        }
+        catch
+        {
+            _nodes.Remove(node.Id);
+            throw;
+        }
     }
 
     /// <summary>
@@ -123,14 +135,22 @@ public sealed class Hierarchy<TKey, TNode>
                 node.Id);
         }
 
+        var wasAddedToInsertionOrder = false;
         try
         {
+            _nodeInsertionOrder.Add(node.Id);
+            wasAddedToInsertionOrder = true;
             _relations.Add(parentId, node.Id);
         }
         catch
         {
             // Roll back node insertion.
             _nodes.Remove(node.Id);
+
+            if (wasAddedToInsertionOrder)
+            {
+                _nodeInsertionOrder.RemoveAt(_nodeInsertionOrder.Count - 1);
+            }
 
             throw;
         }
@@ -153,13 +173,14 @@ public sealed class Hierarchy<TKey, TNode>
     }
 
     /// <summary>
-    /// Gets root nodes in node enumeration order.
+    /// Gets root nodes in node insertion order.
     /// </summary>
     /// <returns>The nodes that have no parent.</returns>
     public IReadOnlyList<TNode> GetRoots()
     {
-        return _nodes.Values
-            .Where(node => !_relations.HasParent(node.Id))
+        return _nodeInsertionOrder
+            .Where(nodeId => !_relations.HasParent(nodeId))
+            .Select(Get)
             .ToArray();
     }
 
@@ -225,6 +246,28 @@ public sealed class Hierarchy<TKey, TNode>
     /// <exception cref="InvalidHierarchyOperationException">The operation would make a node its own ancestor.</exception>
     public void Move(TKey nodeId, TKey newParentId)
     {
+        MoveCore(nodeId, newParentId, null);
+    }
+
+    /// <summary>
+    /// Moves an existing node, together with its descendants, under a new parent at the requested position.
+    /// </summary>
+    /// <param name="nodeId">The identifier of the node to move.</param>
+    /// <param name="newParentId">The identifier of the new parent.</param>
+    /// <param name="options">Options controlling the node's position among its new parent's children.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="MoveOptions.Index"/> is outside the valid range.</exception>
+    /// <exception cref="NodeNotFoundException">The node or new parent does not exist.</exception>
+    /// <exception cref="InvalidHierarchyOperationException">The operation would make a node its own ancestor.</exception>
+    public void Move(TKey nodeId, TKey newParentId, MoveOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        MoveCore(nodeId, newParentId, options.Index);
+    }
+
+    private void MoveCore(TKey nodeId, TKey newParentId, int? index)
+    {
         // Validate that both the node and the new parent exist in the hierarchy
         if (!_nodes.ContainsKey(nodeId))
         {
@@ -252,7 +295,7 @@ public sealed class Hierarchy<TKey, TNode>
                 $"'{newParentId}' would create a cycle.");
         }
 
-        _relations.Move(nodeId, newParentId);
+        _relations.Move(nodeId, newParentId, index);
     }
 
     /// <summary>
@@ -320,6 +363,7 @@ public sealed class Hierarchy<TKey, TNode>
     {
         _relations.Clear();
         _nodes.Clear();
+        _nodeInsertionOrder.Clear();
     }
 
     /// <summary>
@@ -387,6 +431,33 @@ public sealed class Hierarchy<TKey, TNode>
         _ = Get(nodeId);
 
         return EnumerateAncestors(nodeId, options);
+    }
+
+    /// <summary>
+    /// Gets the path from the root to the specified node, including the node itself.
+    /// </summary>
+    /// <param name="nodeId">The identifier of the node at the end of the path.</param>
+    /// <returns>The nodes from the root to <paramref name="nodeId"/>.</returns>
+    /// <exception cref="NodeNotFoundException">No node exists with <paramref name="nodeId"/>.</exception>
+    public IReadOnlyList<TNode> GetPath(TKey nodeId)
+    {
+        var path = new List<TNode>();
+        var currentId = nodeId;
+
+        while (true)
+        {
+            path.Add(Get(currentId));
+
+            if (!_relations.TryGetParent(currentId, out var parentId))
+            {
+                break;
+            }
+
+            currentId = parentId;
+        }
+
+        path.Reverse();
+        return path;
     }
 
     private bool WouldCreateCycle(TKey nodeId, TKey newParentId)
@@ -552,49 +623,63 @@ public sealed class Hierarchy<TKey, TNode>
 
     private void PromoteChildren(TKey nodeId, bool hasParent, TKey parentId, IReadOnlyCollection<TKey> childIds)
     {
-        foreach (var childId in childIds)
-        {
-            if (hasParent)
-            {
-                _relations.Move(childId, parentId);
-            }
-            else
-            {
-                _relations.Remove(nodeId, childId);
-            }
-        }
+        var preparedRelations = _relations.PreparePromoteChildren(nodeId, hasParent, parentId, childIds);
+        var preparedNodes = PrepareNodeRemoval(new[] { nodeId });
+        var preparedNodeInsertionOrder = PrepareNodeInsertionOrderRemoval(new[] { nodeId });
 
-        if (hasParent)
-        {
-            _relations.Remove(parentId, nodeId);
-        }
-
-        _nodes.Remove(nodeId);
+        _relations.Commit(preparedRelations);
+        _nodes = preparedNodes;
+        _nodeInsertionOrder = preparedNodeInsertionOrder;
     }
 
     private void RemoveSubtree(TKey nodeId, bool hasParent, TKey parentId, IReadOnlyCollection<TKey> childIds)
     {
         var nodeIds = CollectSubtree(nodeId, childIds);
+        var preparedRelations = _relations.PrepareRemoveSubtree(nodeId, hasParent, parentId, nodeIds);
+        var preparedNodes = PrepareNodeRemoval(nodeIds);
+        var preparedNodeInsertionOrder = PrepareNodeInsertionOrderRemoval(nodeIds);
 
-        if (hasParent)
+        _relations.Commit(preparedRelations);
+        _nodes = preparedNodes;
+        _nodeInsertionOrder = preparedNodeInsertionOrder;
+    }
+
+    private Dictionary<TKey, TNode> PrepareNodeRemoval(IReadOnlyCollection<TKey> nodeIds)
+    {
+        var preparedNodes = new Dictionary<TKey, TNode>(_nodes, _keyComparer);
+
+        foreach (var nodeId in nodeIds)
         {
-            _relations.Remove(parentId, nodeId);
-        }
-
-        for (var index = nodeIds.Count - 1; index > 0; index--)
-        {
-            var childId = nodeIds[index];
-
-            if (_relations.TryGetParent(childId, out var childParentId))
+            if (!preparedNodes.Remove(nodeId))
             {
-                _relations.Remove(childParentId, childId);
+                throw new InvalidOperationException(
+                    "The hierarchy node index is inconsistent: a node scheduled for removal was not found.");
             }
         }
 
-        foreach (var id in nodeIds)
+        return preparedNodes;
+    }
+
+    private List<TKey> PrepareNodeInsertionOrderRemoval(IReadOnlyCollection<TKey> nodeIds)
+    {
+        var remainingNodeIds = new HashSet<TKey>(nodeIds, _keyComparer);
+        var preparedOrder = new List<TKey>(_nodeInsertionOrder.Count - remainingNodeIds.Count);
+
+        foreach (var existingNodeId in _nodeInsertionOrder)
         {
-            _nodes.Remove(id);
+            if (!remainingNodeIds.Remove(existingNodeId))
+            {
+                preparedOrder.Add(existingNodeId);
+            }
         }
+
+        if (remainingNodeIds.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "The hierarchy node order is inconsistent: a node scheduled for removal was not found.");
+        }
+
+        return preparedOrder;
     }
 
     private List<TKey> CollectSubtree(TKey nodeId, IReadOnlyCollection<TKey> childIds)

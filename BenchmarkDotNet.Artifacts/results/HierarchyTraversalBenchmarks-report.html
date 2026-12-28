@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>HierarchyTraversalBenchmarks-20261227-172412</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.14.0, Windows 11 (10.0.26300.10251)
+Unknown processor
+.NET SDK 11.0.101
+  [Host]   : .NET 10.0.16 (10.0.1626.57010), X64 RyuJIT AVX2
+  ShortRun : .NET 10.0.16 (10.0.1626.57010), X64 RyuJIT AVX2
+</code></pre>
+<pre><code>Job=ShortRun  IterationCount=3  LaunchCount=1  
+WarmupCount=3  
+</code></pre>
+
+<table>
+<thead><tr><th>Method        </th><th>NodeCount</th><th>Shape</th><th>Mean     </th><th>Error     </th><th>StdDev  </th><th>Gen0</th><th>Gen1</th><th>Gen2</th><th>Allocated</th>
+</tr>
+</thead><tbody><tr><td>GetRootChildren</td><td>100</td><td>Deep</td><td>22.46 ns</td><td>3.101 ns</td><td>0.170 ns</td><td>0.0102</td><td>-</td><td>-</td><td>176 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>100</td><td>Deep</td><td>3,357.63 ns</td><td>343.548 ns</td><td>18.831 ns</td><td>0.6561</td><td>-</td><td>-</td><td>11336 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>100</td><td>Deep</td><td>194.38 ns</td><td>33.766 ns</td><td>1.851 ns</td><td>0.0360</td><td>-</td><td>-</td><td>624 B</td>
+</tr><tr><td>GetRootChildren</td><td>100</td><td>Wide</td><td>522.09 ns</td><td>210.788 ns</td><td>11.554 ns</td><td>0.0782</td><td>-</td><td>-</td><td>1352 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>100</td><td>Wide</td><td>1,907.30 ns</td><td>375.526 ns</td><td>20.584 ns</td><td>0.1869</td><td>-</td><td>-</td><td>3248 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>100</td><td>Wide</td><td>2,093.76 ns</td><td>2,219.659 ns</td><td>121.667 ns</td><td>0.1831</td><td>-</td><td>-</td><td>3176 B</td>
+</tr><tr><td>GetRootChildren</td><td>1000</td><td>Deep</td><td>31.12 ns</td><td>185.850 ns</td><td>10.187 ns</td><td>0.0102</td><td>-</td><td>-</td><td>176 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>1000</td><td>Deep</td><td>25,891.58 ns</td><td>28,785.116 ns</td><td>1,577.809 ns</td><td>6.5002</td><td>-</td><td>-</td><td>112138 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>1000</td><td>Deep</td><td>128.04 ns</td><td>19.058 ns</td><td>1.045 ns</td><td>0.0360</td><td>-</td><td>-</td><td>624 B</td>
+</tr><tr><td>GetRootChildren</td><td>1000</td><td>Wide</td><td>2,820.48 ns</td><td>582.670 ns</td><td>31.938 ns</td><td>0.7019</td><td>0.0076</td><td>-</td><td>12152 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>1000</td><td>Wide</td><td>10,149.51 ns</td><td>1,407.928 ns</td><td>77.173 ns</td><td>1.4343</td><td>0.0916</td><td>-</td><td>24856 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>1000</td><td>Wide</td><td>9,820.68 ns</td><td>1,736.087 ns</td><td>95.161 ns</td><td>1.4343</td><td>0.0610</td><td>-</td><td>24784 B</td>
+</tr><tr><td>GetRootChildren</td><td>5000</td><td>Deep</td><td>24.24 ns</td><td>3.428 ns</td><td>0.188 ns</td><td>0.0102</td><td>-</td><td>-</td><td>176 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>5000</td><td>Deep</td><td>127,551.08 ns</td><td>41,219.752 ns</td><td>2,259.394 ns</td><td>32.2266</td><td>-</td><td>-</td><td>560144 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>5000</td><td>Deep</td><td>124.82 ns</td><td>3.823 ns</td><td>0.210 ns</td><td>0.0360</td><td>-</td><td>-</td><td>624 B</td>
+</tr><tr><td>GetRootChildren</td><td>5000</td><td>Wide</td><td>13,148.93 ns</td><td>1,683.314 ns</td><td>92.268 ns</td><td>3.4637</td><td>0.1221</td><td>-</td><td>60152 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>5000</td><td>Wide</td><td>49,548.59 ns</td><td>11,317.481 ns</td><td>620.349 ns</td><td>9.8877</td><td>2.4414</td><td>-</td><td>171618 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>5000</td><td>Wide</td><td>52,554.26 ns</td><td>5,658.703 ns</td><td>310.173 ns</td><td>9.8877</td><td>1.9531</td><td>-</td><td>171546 B</td>
+</tr><tr><td>GetRootChildren</td><td>10000</td><td>Deep</td><td>25.43 ns</td><td>4.724 ns</td><td>0.259 ns</td><td>0.0102</td><td>-</td><td>-</td><td>176 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>10000</td><td>Deep</td><td>255,772.25 ns</td><td>48,445.203 ns</td><td>2,655.445 ns</td><td>64.4531</td><td>-</td><td>-</td><td>1120152 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>10000</td><td>Deep</td><td>130.06 ns</td><td>24.094 ns</td><td>1.321 ns</td><td>0.0360</td><td>-</td><td>-</td><td>624 B</td>
+</tr><tr><td>GetRootChildren</td><td>10000</td><td>Wide</td><td>26,510.50 ns</td><td>7,193.942 ns</td><td>394.324 ns</td><td>6.9275</td><td>-</td><td>-</td><td>120152 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>10000</td><td>Wide</td><td>122,274.87 ns</td><td>6,583.899 ns</td><td>360.886 ns</td><td>41.5039</td><td>41.5039</td><td>41.5039</td><td>342736 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>10000</td><td>Wide</td><td>128,745.86 ns</td><td>5,354.151 ns</td><td>293.479 ns</td><td>41.5039</td><td>41.5039</td><td>41.5039</td><td>342664 B</td>
+</tr><tr><td>GetRootChildren</td><td>100000</td><td>Deep</td><td>22.17 ns</td><td>4.951 ns</td><td>0.271 ns</td><td>0.0102</td><td>-</td><td>-</td><td>176 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>100000</td><td>Deep</td><td>2,898,113.41 ns</td><td>4,269,910.434 ns</td><td>234,048.200 ns</td><td>648.4375</td><td>-</td><td>-</td><td>11200292 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>100000</td><td>Deep</td><td>126.28 ns</td><td>28.239 ns</td><td>1.548 ns</td><td>0.0360</td><td>-</td><td>-</td><td>624 B</td>
+</tr><tr><td>GetRootChildren</td><td>100000</td><td>Wide</td><td>402,378.96 ns</td><td>19,800.054 ns</td><td>1,085.308 ns</td><td>104.0039</td><td>104.0039</td><td>104.0039</td><td>1200690 B</td>
+</tr><tr><td>TraverseFullSubtree</td><td>100000</td><td>Wide</td><td>1,189,319.92 ns</td><td>160,298.259 ns</td><td>8,786.489 ns</td><td>285.1563</td><td>277.3438</td><td>277.3438</td><td>2899024 B</td>
+</tr><tr><td>TraverseWithMaxDepth</td><td>100000</td><td>Wide</td><td>1,360,221.35 ns</td><td>102,944.182 ns</td><td>5,642.718 ns</td><td>287.1094</td><td>279.2969</td><td>279.2969</td><td>2898954 B</td>
+</tr></tbody></table>
+</body>
+</html>

@@ -30,6 +30,31 @@ public sealed class RemoveTests
     }
 
     [Fact]
+    public void Remove_ShouldAppendPromotedChildrenAfterExistingSiblings_InOriginalOrder()
+    {
+        var hierarchy = new Hierarchy<Guid, TestNode>();
+        var root = new TestNode(Guid.NewGuid());
+        var firstSibling = new TestNode(Guid.NewGuid());
+        var node = new TestNode(Guid.NewGuid());
+        var lastSibling = new TestNode(Guid.NewGuid());
+        var firstChild = new TestNode(Guid.NewGuid());
+        var secondChild = new TestNode(Guid.NewGuid());
+
+        hierarchy.Add(root);
+        hierarchy.Add(firstSibling, root.Id);
+        hierarchy.Add(node, root.Id);
+        hierarchy.Add(lastSibling, root.Id);
+        hierarchy.Add(firstChild, node.Id);
+        hierarchy.Add(secondChild, node.Id);
+
+        hierarchy.Remove(node.Id);
+
+        Assert.Equal(
+            new[] { firstSibling.Id, lastSibling.Id, firstChild.Id, secondChild.Id },
+            hierarchy.GetChildren(root.Id).Select(child => child.Id));
+    }
+
+    [Fact]
     public void Remove_ShouldPromoteChildrenToRoots_WhenRemovingRoot()
     {
         // Arrange
