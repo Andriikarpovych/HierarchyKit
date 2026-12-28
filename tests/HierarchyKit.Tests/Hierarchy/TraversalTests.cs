@@ -1,3 +1,4 @@
+using HierarchyKit.Exceptions;
 using HierarchyKit.Search;
 using HierarchyKit.Tests.Models;
 
@@ -103,6 +104,45 @@ public sealed class TraversalTests
 
         // Assert
         Assert.Equal(new[] { firstChild.Id, root.Id }, result);
+    }
+
+    [Fact]
+    public void GetPath_ShouldReturnNodesFromRootToStartingNode()
+    {
+        // Arrange
+        var hierarchy = CreateHierarchy(out var root, out var firstChild, out _, out var grandChild);
+
+        // Act
+        var result = hierarchy.GetPath(grandChild.Id).Select(node => node.Id);
+
+        // Assert
+        Assert.Equal(new[] { root.Id, firstChild.Id, grandChild.Id }, result);
+    }
+
+    [Fact]
+    public void GetPath_ShouldReturnSingleNodeForRoot()
+    {
+        // Arrange
+        var hierarchy = CreateHierarchy(out var root, out _, out _, out _);
+
+        // Act
+        var result = hierarchy.GetPath(root.Id);
+
+        // Assert
+        Assert.Equal(new[] { root.Id }, result.Select(node => node.Id));
+    }
+
+    [Fact]
+    public void GetPath_ShouldThrow_WhenNodeDoesNotExist()
+    {
+        // Arrange
+        var hierarchy = new Hierarchy<Guid, TestNode>();
+
+        // Act
+        var action = () => hierarchy.GetPath(Guid.NewGuid());
+
+        // Assert
+        Assert.Throws<NodeNotFoundException>(action);
     }
 
     [Fact]

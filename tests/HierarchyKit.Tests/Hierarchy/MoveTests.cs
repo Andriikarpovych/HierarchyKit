@@ -1,5 +1,6 @@
 ﻿using HierarchyKit.Abstractions;
 using HierarchyKit.Exceptions;
+using HierarchyKit.Operations;
 
 namespace HierarchyKit.Tests.Hierarchy;
 
@@ -256,6 +257,103 @@ public sealed class MoveTests
         Assert.Equal(
             new[] { existingChild.Id, movedChild.Id },
             hierarchy.GetChildren(newParent.Id).Select(node => node.Id));
+    }
+
+    [Fact]
+    public void Move_ShouldInsertAtRequestedIndex_WhenMovingToNewParent()
+    {
+        // Arrange
+        var root = new TestNode(Guid.NewGuid());
+        var oldParent = new TestNode(Guid.NewGuid());
+        var newParent = new TestNode(Guid.NewGuid());
+        var firstChild = new TestNode(Guid.NewGuid());
+        var secondChild = new TestNode(Guid.NewGuid());
+        var movedChild = new TestNode(Guid.NewGuid());
+
+        var hierarchy = new HierarchyKit.Hierarchy<Guid, TestNode>();
+        hierarchy.Add(root);
+        hierarchy.Add(oldParent, root.Id);
+        hierarchy.Add(newParent, root.Id);
+        hierarchy.Add(firstChild, newParent.Id);
+        hierarchy.Add(secondChild, newParent.Id);
+        hierarchy.Add(movedChild, oldParent.Id);
+
+        // Act
+        hierarchy.Move(movedChild.Id, newParent.Id, new MoveOptions { Index = 1 });
+
+        // Assert
+        Assert.Equal(
+            new[] { firstChild.Id, movedChild.Id, secondChild.Id },
+            hierarchy.GetChildren(newParent.Id).Select(node => node.Id));
+    }
+
+    [Fact]
+    public void Move_ShouldReorderNode_WhenNewParentIsCurrentParentAndIndexIsSpecified()
+    {
+        // Arrange
+        var root = new TestNode(Guid.NewGuid());
+        var firstChild = new TestNode(Guid.NewGuid());
+        var secondChild = new TestNode(Guid.NewGuid());
+        var thirdChild = new TestNode(Guid.NewGuid());
+
+        var hierarchy = new HierarchyKit.Hierarchy<Guid, TestNode>();
+        hierarchy.Add(root);
+        hierarchy.Add(firstChild, root.Id);
+        hierarchy.Add(secondChild, root.Id);
+        hierarchy.Add(thirdChild, root.Id);
+
+        // Act
+        hierarchy.Move(thirdChild.Id, root.Id, new MoveOptions { Index = 0 });
+
+        // Assert
+        Assert.Equal(
+            new[] { thirdChild.Id, firstChild.Id, secondChild.Id },
+            hierarchy.GetChildren(root.Id).Select(node => node.Id));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void Move_ShouldThrowAndLeaveHierarchyUnchanged_WhenIndexIsOutOfRange(int index)
+    {
+        // Arrange
+        var root = new TestNode(Guid.NewGuid());
+        var oldParent = new TestNode(Guid.NewGuid());
+        var newParent = new TestNode(Guid.NewGuid());
+        var existingChild = new TestNode(Guid.NewGuid());
+        var movedChild = new TestNode(Guid.NewGuid());
+
+        var hierarchy = new HierarchyKit.Hierarchy<Guid, TestNode>();
+        hierarchy.Add(root);
+        hierarchy.Add(oldParent, root.Id);
+        hierarchy.Add(newParent, root.Id);
+        hierarchy.Add(existingChild, newParent.Id);
+        hierarchy.Add(movedChild, oldParent.Id);
+
+        // Act
+        var action = () => hierarchy.Move(movedChild.Id, newParent.Id, new MoveOptions { Index = index });
+
+        // Assert
+        Assert.Throws<ArgumentOutOfRangeException>(action);
+        Assert.Equal(new[] { existingChild.Id }, hierarchy.GetChildren(newParent.Id).Select(node => node.Id));
+        Assert.Equal(new[] { movedChild.Id }, hierarchy.GetChildren(oldParent.Id).Select(node => node.Id));
+    }
+
+    [Fact]
+    public void Move_ShouldThrow_WhenOptionsAreNull()
+    {
+        // Arrange
+        var root = new TestNode(Guid.NewGuid());
+        var child = new TestNode(Guid.NewGuid());
+        var hierarchy = new HierarchyKit.Hierarchy<Guid, TestNode>();
+        hierarchy.Add(root);
+        hierarchy.Add(child, root.Id);
+
+        // Act
+        var action = () => hierarchy.Move(child.Id, root.Id, null!);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(action);
     }
 
     [Fact]

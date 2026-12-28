@@ -49,10 +49,11 @@ if (hierarchy.TryGetParent(platform.Id, out var parent))
 }
 
 var ancestors = hierarchy.Ancestors(platform.Id);
+var path = hierarchy.GetPath(platform.Id);
 var descendants = hierarchy.Descendants(company.Id);
 ```
 
-`GetChildren`, `GetRoots`, DFS, and BFS all preserve insertion order among sibling nodes. `Descendants` uses depth-first traversal by default.
+`GetPath` returns the chain from the root through the requested node, inclusive. `Ancestors` returns ancestors nearest-first and does not include the starting node. `GetChildren`, `GetRoots`, DFS, and BFS preserve insertion order among sibling nodes. `Descendants` uses depth-first traversal by default.
 
 Use breadth-first traversal or restrict results by depth with `SearchOptions`:
 
@@ -77,6 +78,14 @@ Move a node and its complete subtree under a new parent:
 
 ```csharp
 hierarchy.Move(platform.Id, company.Id);
+```
+
+By default, the node is appended to the new parent's children. Use `MoveOptions.Index` to insert it at a specific zero-based position. When reordering under the same parent, the index is applied after the node is removed from its current position:
+
+```csharp
+using HierarchyKit.Operations;
+
+hierarchy.Move(platform.Id, company.Id, new MoveOptions { Index = 0 });
 ```
 
 Remove a node while promoting its direct children to its parent:
@@ -124,7 +133,7 @@ Individual relationship mutations are designed to be failure-atomic: they either
 
 This is an exception-safety guarantee for a single relationship mutation, not a concurrency guarantee. It does not make the hierarchy thread-safe and does not provide a snapshot while another operation is running.
 
-Composite operations such as `Remove` with `PromoteChildren` or `Cascade` perform multiple relationship mutations and are not a transaction covering the complete public operation. If a later step fails, earlier steps are not automatically rolled back.
+`Remove` with either `PromoteChildren` or `Cascade` prepares replacement node and relation indexes before committing them. If preparation fails, the existing hierarchy remains unchanged. This is an exception-safety guarantee, not a concurrency guarantee; the hierarchy is still not thread-safe and does not provide snapshots during concurrent access.
 
 ## Thread safety
 
@@ -141,14 +150,18 @@ HierarchyKit does not synchronize mutations of the state of user-defined node ob
 The repository contains a separate BenchmarkDotNet project for measuring the in-memory implementation:
 
 ```bash
-dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj -c Release -- --job short
+dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj -c Release -- --filter "*HierarchyMutationBenchmarks.MoveLeaf*" --job Dry
 ```
 
-The benchmark matrix covers hierarchies with 100, 1,000, and 5,000 nodes and measures `Add`, `Move`, `Remove`, `GetChildren`, and materialized `Descendants`. `MemoryDiagnoser` reports allocations in addition to elapsed time.
+The benchmark matrix covers hierarchies with 100, 1,000, 5,000, 10,000, and 100,000 nodes. It measures adding a node, moving a leaf or a large subtree, cascade-removing a leaf or small/large subtree, promoting many children, repeated moves between parents, direct-child lookup, and full or depth-limited descendant traversal. Traversal benchmarks include both deep and wide trees. `MemoryDiagnoser` reports allocated bytes and Gen 0 collections in addition to elapsed time.
 
-The mutation benchmarks are particularly useful for tracking the cost of the current failure-atomic copy-on-write implementation. Each mutation prepares copies of the relation indexes before commit, so its allocation and latency can grow with hierarchy size. Benchmark results are environment-dependent and should be compared on the same hardware and runtime configuration.
+Each mutating benchmark uses iteration setup to create a fresh hierarchy before its measured call; BenchmarkDotNet runs one workload invocation per iteration when iteration setup is used, and hierarchy construction is not part of the measured operation. The benchmark-only fixture builder seeds valid relation indexes in linear time instead of using repeated `Add` calls, whose copy-on-write behavior would make building large fixtures prohibitively expensive. Measured operations still call the public API. The repeated-move scenario alternates the same leaf between two parents so every operation performs a move rather than becoming a no-op. The mutation benchmarks are particularly useful for tracking the cost of the current failure-atomic copy-on-write implementation. Each mutation prepares copies of the relation indexes before commit, so its allocation and latency can grow with hierarchy size. Benchmark results are environment-dependent and should be compared on the same hardware and runtime configuration, using the same build configuration and runtime.
 
-The benchmark fixture is intentionally simple: most nodes are siblings under one source parent, `Move` moves a leaf between two parents, and `Remove` removes a leaf with `Cascade`. These results describe that workload; deep trees, high branching factors, and subtree removal should be benchmarked separately before making capacity decisions.
+Run the short job to smoke-test the benchmark matrix, or omit `--job short` for the default BenchmarkDotNet jobs when collecting results for optimization decisions:
+
+```bash
+dotnet run --project benchmarks/HierarchyKit.Benchmarks/HierarchyKit.Benchmarks.csproj -c Release
+```
 
 Persistence and database access are outside the scope of these benchmarks and are not part of the current MVP.
 
